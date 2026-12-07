@@ -37,6 +37,7 @@ docker compose down
 ## What you can do
 
 - Sign a name. The phone remembers it. Each name keeps its best score and its games.
+- Open `/admin` to see every pilot, open a name's games, and remove a score or a pilot. Export downloads the cabinet. Import replaces every pilot and every score with that file.
 - Clear a wave. The next one brings more rocks, up to eleven.
 - A saucer crosses the field. The big one is worth 200 and shoots wild. The small one is worth 1,000 and aims. Past 40,000 the saucer is always the small one.
 - Every 10,000 points earns another ship.
@@ -79,6 +80,13 @@ pytest
 | GET | `/api/home?pilot_id=` | That pilot, and the high scores |
 | GET | `/api/board` | Top ten scores |
 | POST | `/api/scores` | Save a finished game |
+| GET | `/admin` | Every pilot, and a file of the cabinet |
+| GET | `/api/admin/players` | Pilots, with games, best, and last score |
+| GET | `/api/admin/pilots/{id}/scores` | That pilot's scores |
+| DELETE | `/api/admin/pilots/{id}` | Remove a pilot and that pilot's scores |
+| DELETE | `/api/admin/scores/{id}` | Remove one score |
+| GET | `/api/admin/export` | Download every pilot and every score |
+| POST | `/api/admin/import` | Replace the cabinet with an Asteroids file |
 
 ## Configuration
 
@@ -91,7 +99,7 @@ pytest
 
 ## Notes
 
-- Anyone who can open the address can play, and anyone who can open it can post a score under a name. Keep it on your home network.
+- Anyone who can open the address can play, and anyone who can open it can post a score under a name. `/admin` is open the same way. Keep it on your home network.
 - The phone has to reach the machine. On the same Wi-Fi, use that machine's address.
 - Scores live in SQLite. The phone only remembers the pilot id and whether sound is on.
 - The image is the multi-arch `python:3.12-slim` image, so it runs on a 64-bit Raspberry Pi and on a normal PC.
@@ -107,6 +115,7 @@ pytest
 │   └── static/
 │       ├── js/sim.js
 │       ├── js/sound.js
-│       └── js/app.js
+│       ├── js/app.js
+│       └── js/admin.js
 └── tests/
 ```

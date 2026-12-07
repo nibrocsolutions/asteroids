@@ -65,6 +65,81 @@ def test_scores_rank_and_keep_the_best(client):
     assert client.post("/api/scores", json={"pilot_id": 999, "score": 10, "wave": 1}).status_code == 404
 
 
+def test_admin_lists_pilots_and_can_remove_them(client):
+    ada = client.post("/api/pilots", json={"name": "Ada"}).json()["id"]
+    bea = client.post("/api/pilots", json={"name": "Bea"}).json()["id"]
+    client.post("/api/scores", json={"pilot_id": ada, "score": 1500, "wave": 2})
+    kept = client.post("/api/scores", json={"pilot_id": ada, "score": 9000, "wave": 4}).json()
+    client.post("/api/scores", json={"pilot_id": bea, "score": 400, "wave": 1})
+    roster = client.get("/api/admin/players")
+    assert roster.status_code == 200
+    body = roster.json()
+    assert body["summary"] == {"pilots": 2, "games": 3, "record": 9000}
+    assert [row["name"] for row in body["pilots"]] == ["Ada", "Bea"]
+    ada_row = body["pilots"][0]
+    assert ada_row["games"] == 2
+    assert ada_row["best"] == 9000
+    assert ada_row["last_score"] == 9000
+    assert ada_row["last_wave"] == 4
+    scores = client.get(f"/api/admin/pilots/{ada}/scores").json()
+    assert [row["score"] for row in scores["scores"]] == [9000, 1500]
+    removed = client.delete(f"/api/admin/scores/{kept['id']}")
+    assert removed.status_code == 200
+    assert removed.json()["pilot"]["best"] == 1500
+    assert removed.json()["pilot"]["games"] == 1
+    assert client.delete("/api/admin/scores/999").status_code == 404
+    gone = client.delete(f"/api/admin/pilots/{bea}")
+    assert gone.status_code == 200
+    left = client.get("/api/admin/players").json()
+    assert [row["name"] for row in left["pilots"]] == ["Ada"]
+    assert left["summary"]["games"] == 1
+    assert client.delete("/api/admin/pilots/999").status_code == 404
+    assert client.get("/api/admin/pilots/999/scores").status_code == 404
+
+
+def test_admin_export_roundtrips_and_rejects_another_game(client):
+    ada = client.post("/api/pilots", json={"name": "Ada"}).json()["id"]
+    client.post("/api/scores", json={"pilot_id": ada, "score": 2200, "wave": 3})
+    exported = client.get("/api/admin/export")
+    assert exported.status_code == 200
+    assert "asteroids-backup.json" in exported.headers["content-disposition"]
+    payload = exported.json()
+    assert payload["app"] == "asteroids"
+    assert payload["pilots"][0]["name"] == "Ada"
+    assert payload["scores"][0]["score"] == 2200
+    client.post("/api/pilots", json={"name": "Bea"})
+    restored = client.post("/api/admin/import", json=payload)
+    assert restored.status_code == 200
+    assert restored.json() == {"ok": True, "pilots": 1, "scores": 1}
+    roster = client.get("/api/admin/players").json()
+    assert [row["name"] for row in roster["pilots"]] == ["Ada"]
+    assert roster["pilots"][0]["id"] == payload["pilots"][0]["id"]
+    assert roster["pilots"][0]["best"] == 2200
+    fresh = client.post("/api/pilots", json={"name": "Bea"})
+    assert fresh.status_code == 201
+    assert fresh.json()["id"] != roster["pilots"][0]["id"]
+    refused = client.post("/api/admin/import", json={"app": "chainline", "players": [], "rounds": []})
+    assert refused.status_code == 400
+    orphan = client.post("/api/admin/import", json={
+        "app": "asteroids",
+        "pilots": [{"id": 1, "name": "Ada"}],
+        "scores": [{"id": 1, "pilot_id": 9, "score": 10, "wave": 1}],
+    })
+    assert orphan.status_code == 400
+    assert client.get("/api/admin/players").json()["summary"]["pilots"] == 2
+
+
+def test_the_admin_page_lists_pilots(client):
+    page = client.get("/admin")
+    assert page.status_code == 200
+    assert "Asteroids admin" in page.text
+    assert "/static/js/admin.js" in page.text
+    script = client.get("/static/js/admin.js").text
+    assert "/api/admin/players" in script
+    assert "data-pilot" in script
+    assert 'href="/admin">Admin' in client.get("/static/js/app.js").text
+
+
 def test_the_page_has_the_stick_and_the_fire_button(client):
     page = client.get("/").text
     script = client.get("/static/js/app.js").text
