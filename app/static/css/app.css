@@ -171,6 +171,119 @@ label {
 
 .board tr.mine td { color: var(--gold); }
 
+a { color: var(--gold); }
+
+.admin-wrap {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: calc(18px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+}
+
+.admin-wrap h1 {
+  margin: 6px 0 0;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 650;
+  font-size: 2.4rem;
+  letter-spacing: 0.16em;
+}
+
+.admin-wrap h2 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--ink);
+}
+
+.admin-wrap .lede { max-width: 40rem; }
+
+.admin-wrap .how { margin: 0 0 10px; line-height: 1.45; color: #d5e6da; }
+
+.table-scroll { overflow-x: auto; }
+
+.card-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.card-table th {
+  text-align: left;
+  color: var(--dim);
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.card-table th,
+.card-table td {
+  padding: 8px 18px 8px 0;
+  white-space: nowrap;
+  border-top: 1px solid rgba(233, 255, 238, 0.1);
+}
+
+.card-table td.num,
+.card-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.card-table td.name { white-space: normal; }
+
+@media (max-width: 640px) {
+  .admin-wrap .card-table th,
+  .admin-wrap .card-table td { padding: 8px 8px 8px 0; }
+  .admin-wrap .when-col { display: none; }
+}
+
+.hidden { display: none; }
+
+.count-link {
+  background: transparent;
+  border: 0;
+  min-height: 0;
+  padding: 0;
+  color: var(--gold);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.trash {
+  background: transparent;
+  border: 0;
+  min-height: 0;
+  padding: 4px;
+  color: #ffb4a8;
+  line-height: 0;
+}
+
+.trash-cell { width: 1%; text-align: right; }
+
+a.primary,
+a.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  text-decoration: none;
+}
+
+a.primary {
+  min-height: 48px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: #f4fff6;
+  border: 1px solid #d5e6d8;
+  color: #101410;
+  font-weight: 700;
+}
+
+a.quiet {
+  color: var(--dim);
+  min-height: 36px;
+  padding: 4px 0;
+}
+
 body.playing { overflow: hidden; touch-action: none; }
 
 .play {

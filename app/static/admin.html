@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Asteroids admin</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <main class="admin-wrap">
+    <p class="eyebrow">Vector cabinet</p>
+    <h1>Asteroids</h1>
+    <p class="lede">Every pilot, then a file of the cabinet. The games number opens that pilot's scores.</p>
+    <div class="card" id="roster">
+      <div class="stats" id="totals"></div>
+      <div class="table-scroll">
+        <table class="card-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th class="num">Games</th>
+              <th class="num">Best</th>
+              <th>Last</th>
+              <th class="when-col">When</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card hidden" id="detail"></div>
+    <p class="error" id="err"></p>
+    <div class="card">
+      <h2>Export</h2>
+      <p class="how">Download every pilot and every score.</p>
+      <a class="primary" href="/api/admin/export">Export</a>
+    </div>
+    <form class="card stack" id="import-form">
+      <h2>Import</h2>
+      <p class="how">Replace every pilot and every score with an Asteroids file. Pilot numbers stay as they are in the file.</p>
+      <input id="file" type="file" accept="application/json,.json">
+      <button class="primary" type="submit">Import</button>
+      <p class="hint" id="ok"></p>
+    </form>
+    <p><a class="quiet" href="/">Back to the cabinet</a></p>
+  </main>
+  <script src="/static/js/admin.js"></script>
+</body>
+</html>
