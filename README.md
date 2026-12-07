@@ -2,7 +2,7 @@
 
 A fan-made copy of the 1979 arcade game. You aim, you thrust, you fire. Large rocks split into medium ones, medium into small, and a saucer comes through when the wave has gone on long enough. It is not affiliated with Atari.
 
-Built the same way as [Chainline](https://github.com/nibrocsolutions/dolfgame): one Python container, SQLite on a Docker volume, and a page served by that same container. The phone is the aim stick and the fire button. The rocks fly in the browser.
+Built the same way as [Chainline](https://github.com/nibrocsolutions/dolfgame): one Python container, SQLite on a Docker volume, and a page served by that same container. The phone is the aim stick, the thrust button, and the fire button. The rocks fly in the browser.
 
 Asteroids listens on **port 8099**, so it can sit next to Chainline on 8098.
 
@@ -44,7 +44,8 @@ docker compose down
 
 ## Controls
 
-- The stick aims the ship, the same way Chainline's stick aims a throw. Up the stick points up. A light push turns the ship and barely fills Power. Push farther and Power is thrust. Let go and the ship keeps its drift.
+- The stick aims the ship, the same way Chainline's stick aims a throw. Up the stick points up. Aiming does not move the ship.
+- Thrust is its own button. Hold it and the Power bar fills. Let go and the ship keeps its drift.
 - Fire shoots the way the ship is pointing. Four shots can be out at once. Hold Fire and it keeps shooting.
 - Hyper jumps.
 - Keyboard: arrows aim, J or Space fires, A and D turn, W thrusts, H jumps, P pauses.

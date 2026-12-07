@@ -43,12 +43,22 @@ test("a light push turns the ship and does not thrust", () => {
   assert.equal(game.power, 0);
 });
 
-test("a full push up the stick thrusts", () => {
+test("a full push up the stick only aims", () => {
   const game = createGame(mulberry32(5));
   game.ship.invuln = 30;
   frames(game, { ...still, ax: 0, ay: -1 }, 30);
-  assert.ok(game.ship.vy < -80);
   assert.ok(Math.abs(game.ship.angle + Math.PI / 2) < 0.2);
+  assert.ok(Math.hypot(game.ship.vx, game.ship.vy) < 1);
+  assert.equal(game.power, 0);
+});
+
+test("thrust is a button and moves the ship the way it is pointed", () => {
+  const game = createGame(mulberry32(5));
+  game.ship.invuln = 30;
+  frames(game, { ...still, ax: 0, ay: -1, thrust: true }, 30);
+  assert.ok(Math.abs(game.ship.angle + Math.PI / 2) < 0.2);
+  assert.ok(game.ship.vy < -80);
+  assert.equal(game.power, 1);
 });
 
 test("a rock destroys the ship", () => {
