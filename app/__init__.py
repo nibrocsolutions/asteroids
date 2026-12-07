@@ -1,0 +1,1 @@
+"""Fan-made Asteroids cabinet."""

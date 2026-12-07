@@ -1,0 +1,17 @@
+services:
+  asteroids:
+    build: .
+    image: asteroids:latest
+    container_name: asteroids
+    ports:
+      - "8099:8099"
+    volumes:
+      - asteroids-data:/data
+    environment:
+      DATA_DIR: /data
+      PORT: "8099"
+      TZ: America/New_York
+    restart: unless-stopped
+
+volumes:
+  asteroids-data:
