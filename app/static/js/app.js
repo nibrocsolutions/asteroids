@@ -17,9 +17,19 @@ let saving = false;
 let roundGen = 0;
 let stick = [0, 0];
 let heldFire = false;
+let heldThrust = false;
 let hyperEdge = false;
 const keys = new Set();
-let output = null;
+let audioCtx = null;
+let master = null;
+let keeper = null;
+let speaker = null;
+let soundBoard = null;
+let audioPrimed = false;
+let claimedAt = 0;
+let nextSampleTime = 0;
+let audioTimer = 0;
+const pendingAudio = [];
 
 function esc(value) {
   return String(value).replace(/[&<>"']/g, (ch) => ({
@@ -82,7 +92,7 @@ function control() {
     fire: heldFire || keys.has("Space") || keys.has("KeyJ"),
     hyper,
     rotate: aimed ? 0 : axis("KeyA", "KeyD"),
-    thrust: !aimed && keys.has("KeyW"),
+    thrust: heldThrust || keys.has("KeyW"),
   };
 }
 
@@ -120,49 +130,172 @@ function applyMessage(board, message, sink) {
   if (message.life) board.triggerLife();
 }
 
-async function ensureAudio() {
-  if (output) {
-    await output.ctx.resume();
-    return output;
+// Safari stays silent if the cabinet is a worklet or a script processor started
+// after the tap. Chainline unlocks on the gesture itself: a webkit context, a
+// one-sample poke, a quiet oscillator that keeps the context awake, and a
+// playsinline clip. The board then plays through scheduled buffers, which is
+// the same kind of node Safari already accepts.
+function clickWav() {
+  const rate = 22050;
+  const count = 1400;
+  const bytes = 44 + count * 2;
+  const buffer = new ArrayBuffer(bytes);
+  const data = new DataView(buffer);
+  const write = (offset, text) => {
+    for (let i = 0; i < text.length; i += 1) data.setUint8(offset + i, text.charCodeAt(i));
+  };
+  write(0, "RIFF");
+  data.setUint32(4, bytes - 8, true);
+  write(8, "WAVE");
+  write(12, "fmt ");
+  data.setUint32(16, 16, true);
+  data.setUint16(20, 1, true);
+  data.setUint16(22, 1, true);
+  data.setUint32(24, rate, true);
+  data.setUint32(28, rate * 2, true);
+  data.setUint16(32, 2, true);
+  data.setUint16(34, 16, true);
+  write(36, "data");
+  data.setUint32(40, count * 2, true);
+  for (let i = 0; i < count; i += 1) {
+    const env = (1 - i / count) ** 2;
+    const sample = Math.sin((2 * Math.PI * 640 * i) / rate) * env * 0.7;
+    data.setInt16(44 + i * 2, sample * 32767, true);
   }
-  const ctx = new AudioContext();
-  await ctx.resume();
+  return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
+}
+
+function blip() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const oscillator = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(660, now);
+  oscillator.frequency.linearRampToValueAtTime(420, now + 0.07);
+  gain.gain.setValueAtTime(0.2, now);
+  gain.gain.linearRampToValueAtTime(0, now + 0.08);
+  oscillator.connect(gain);
+  gain.connect(audioCtx.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 0.09);
+}
+
+function unlockAudio(event) {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return;
   try {
-    await ctx.audioWorklet.addModule(new URL("./worklet.js", import.meta.url));
-    const node = new AudioWorkletNode(ctx, "asteroids-board");
-    node.connect(ctx.destination);
-    output = {
-      ctx,
-      node,
-      send(message) {
-        node.port.postMessage(message);
-      },
-    };
+    if (!audioCtx) {
+      try {
+        audioCtx = new Context({ latencyHint: "interactive" });
+      } catch (_error) {
+        audioCtx = new Context();
+      }
+      master = audioCtx.createGain();
+      master.gain.value = soundOn ? 0.9 : 0;
+      master.connect(audioCtx.destination);
+      soundBoard = createBoard(audioCtx.sampleRate);
+      nextSampleTime = 0;
+    } else if (master) {
+      master.gain.value = soundOn ? 0.9 : 0;
+    }
+    if (audioCtx.state !== "running") {
+      const silent = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+      const poke = audioCtx.createBufferSource();
+      poke.buffer = silent;
+      poke.connect(audioCtx.destination);
+      poke.start();
+    }
+    if (!keeper) {
+      const quietGain = audioCtx.createGain();
+      quietGain.gain.value = 0.00001;
+      keeper = audioCtx.createOscillator();
+      keeper.frequency.value = 20;
+      keeper.connect(quietGain);
+      quietGain.connect(audioCtx.destination);
+      keeper.start();
+    }
+    if (!speaker) {
+      speaker = document.createElement("audio");
+      speaker.setAttribute("playsinline", "");
+      speaker.setAttribute("webkit-playsinline", "");
+      speaker.playsInline = true;
+      speaker.preload = "auto";
+      speaker.src = clickWav();
+      speaker.volume = soundOn ? 0.45 : 0;
+      document.body.appendChild(speaker);
+    } else {
+      speaker.volume = soundOn ? 0.45 : 0;
+    }
+    const kindName = event && event.type;
+    const gesture = !kindName || kindName === "touchend" || kindName === "click" || kindName === "keydown";
+    if (!audioPrimed && gesture && performance.now() - claimedAt > 40) {
+      claimedAt = performance.now();
+      try { speaker.currentTime = 0; } catch (_error) { /* not ready yet */ }
+      const played = speaker.play();
+      if (played && played.catch) played.catch(() => {});
+      if (soundOn) blip();
+    }
+    if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+      const waiting = audioCtx.resume();
+      if (waiting && waiting.then) {
+        waiting.then(() => {
+          if (audioCtx && audioCtx.state === "running") audioPrimed = true;
+          pumpAudio();
+        }).catch(() => {});
+      }
+    } else if (gesture && audioCtx.state === "running") {
+      audioPrimed = true;
+    }
+    startPump();
+    pumpAudio();
   } catch (_error) {
-    const board = createBoard(ctx.sampleRate);
-    const node = ctx.createScriptProcessor(1024, 0, 1);
-    const sink = { gain: soundOn ? 0.9 : 0, pending: [] };
-    node.onaudioprocess = (event) => {
-      const channel = event.outputBuffer.getChannelData(0);
-      for (const message of sink.pending) applyMessage(board, message, sink);
-      sink.pending = [];
-      for (let i = 0; i < channel.length; i += 1) channel[i] = board.sample() * sink.gain;
-    };
-    node.connect(ctx.destination);
-    output = {
-      ctx,
-      node,
-      send(message) {
-        sink.pending.push(message);
-      },
-    };
+    /* The round still plays if this phone blocks the speaker. */
   }
-  output.send({ release: true, gain: soundOn ? 0.9 : 0 });
-  return output;
+}
+
+function startPump() {
+  if (audioTimer) return;
+  audioTimer = setInterval(() => {
+    if (!audioCtx) return;
+    if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+      const waiting = audioCtx.resume();
+      if (waiting && waiting.catch) waiting.catch(() => {});
+    }
+    if (screen === "play") pumpAudio();
+  }, 30);
 }
 
 function sendAudio(message) {
-  if (output) output.send(message);
+  pendingAudio.push(message);
+}
+
+function drainAudio() {
+  if (!soundBoard) return;
+  const sink = { gain: soundOn ? 0.9 : 0 };
+  for (const message of pendingAudio) applyMessage(soundBoard, message, sink);
+  pendingAudio.length = 0;
+  if (master) master.gain.value = sink.gain;
+}
+
+function pumpAudio() {
+  if (!audioCtx || !soundBoard || !master || audioCtx.state !== "running") return;
+  const rate = audioCtx.sampleRate;
+  const count = 1024;
+  const step = count / rate;
+  if (nextSampleTime < audioCtx.currentTime) nextSampleTime = audioCtx.currentTime + 0.02;
+  drainAudio();
+  while (nextSampleTime < audioCtx.currentTime + 0.12) {
+    const buffer = audioCtx.createBuffer(1, count, rate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < count; i += 1) data[i] = soundBoard.sample();
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(master);
+    source.onended = () => source.disconnect();
+    source.start(nextSampleTime);
+    nextSampleTime += step;
+  }
 }
 
 function quiet() {
@@ -210,7 +343,7 @@ function showHome(board) {
     <main class="home">
       <p class="eyebrow">Vector cabinet</p>
       <h1>Asteroids</h1>
-      <p class="lede">Aim with the stick. Fire.</p>
+      <p class="lede">Aim with the stick. Thrust. Fire.</p>
       <p class="grip">${pilot ? esc(pilot.name) : "Sign the high score."}</p>
       <form class="card stack" id="gate">
         ${pilot ? "" : `<label for="name">Name</label><input id="name" maxlength="16" autocomplete="nickname" enterkeyhint="go" required>`}
@@ -226,9 +359,9 @@ function showHome(board) {
         </div>
       </section>
       <section class="card how">
-        <p>The stick aims the ship. A light push turns it. Push farther and the Power bar fills, and that is thrust. Let go and the ship keeps its drift.</p>
+        <p>The stick aims the ship. Thrust is its own button. Hold it and the Power bar fills. Let go and the ship keeps its drift.</p>
         <p>Fire shoots the way you are pointed. Four shots can be out at once. Hyper jumps. The jump can kill you, and an empty sky is less forgiving than a crowded one.</p>
-        <p>Keyboard: arrows aim, J or Space fires. A and D turn, W thrusts, H jumps, P pauses. The first tap clicks. On an iPhone the mute switch silences the page.</p>
+        <p>Keyboard: arrows aim, J or Space fires, W thrusts, A and D turn, H jumps, P pauses. The first tap clicks. On an iPhone the mute switch silences the page.</p>
       </section>
       <section class="card">
         <h2>High scores</h2>
@@ -283,9 +416,7 @@ function paintBoard(host, board) {
 }
 
 async function begin(nameInput) {
-  const ready = ensureAudio().catch(() => {
-    output = null;
-  });
+  unlockAudio();
   const error = document.querySelector("#error");
   try {
     if (!pilot) {
@@ -301,7 +432,6 @@ async function begin(nameInput) {
     if (error) error.textContent = err.message;
     return;
   }
-  await ready;
   showPlay();
 }
 
@@ -324,13 +454,21 @@ function showPlay() {
             <span>Power</span>
             <div class="power"><i id="power-fill"></i></div>
           </div>
-          <button type="button" id="fire">Fire</button>
+          <div class="actions">
+            <button type="button" id="thrust">Thrust</button>
+            <button type="button" id="fire">Fire</button>
+          </div>
           <button type="button" id="hyper">Hyper</button>
         </div>
       </div>
       <div class="veil hidden" id="veil"></div>
     </section>`;
   bindStick(document.querySelector("#aim"));
+  bindHold(document.querySelector("#thrust"), () => {
+    heldThrust = true;
+  }, () => {
+    heldThrust = false;
+  });
   bindHold(document.querySelector("#fire"), () => {
     heldFire = true;
   }, () => {
@@ -344,10 +482,13 @@ function showPlay() {
     soundOn = !soundOn;
     localStorage.setItem(SOUND_KEY, soundOn ? "1" : "0");
     document.querySelector("#sound").textContent = soundOn ? "Sound on" : "Sound off";
+    if (master) master.gain.value = soundOn ? 0.9 : 0;
+    if (speaker) speaker.volume = soundOn ? 0.45 : 0;
   });
   document.querySelector("#leave").addEventListener("click", () => boot());
   stick = [0, 0];
   heldFire = false;
+  heldThrust = false;
   hyperEdge = false;
   keys.clear();
   startRound();
@@ -423,6 +564,8 @@ function frame(now) {
     });
     const fill = document.querySelector("#power-fill");
     if (fill) fill.style.width = `${Math.round((game.power || 0) * 100)}%`;
+    const thrustButton = document.querySelector("#thrust");
+    if (thrustButton) thrustButton.classList.toggle("held", Boolean(game.thrusting));
   }
   draw(canvas);
 }
@@ -682,9 +825,11 @@ async function finish(score, wave) {
   veil.appendChild(sheet);
 }
 
-document.addEventListener("pointerdown", () => {
-  if (output) output.ctx.resume().catch(() => {});
-}, true);
+document.addEventListener("touchstart", unlockAudio, true);
+document.addEventListener("touchend", unlockAudio, true);
+document.addEventListener("pointerdown", unlockAudio, true);
+document.addEventListener("click", unlockAudio, true);
+document.addEventListener("keydown", unlockAudio, true);
 
 boot().catch((error) => {
   app.textContent = error.message || "The cabinet did not answer.";

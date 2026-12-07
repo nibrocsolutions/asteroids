@@ -1,5 +1,5 @@
 // Asteroids, in the 1979 cabinet's units: a 1024 by 768 vector field.
-// The stick aims the way Chainline's stick aims a throw. Push farther to thrust.
+// The stick aims the way Chainline's stick aims a throw. Thrust is its own button.
 
 export const WORLD = { w: 1024, h: 768 };
 
@@ -32,7 +32,6 @@ const SHOT_LIFE = 0.68;
 const SHOT_GAP = 0.18;
 const MAX_SHOTS = 4;
 const AIM_DEAD = 0.08;
-const THRUST_DEAD = 0.22;
 const EXTRA_SHIP = 10000;
 const SAUCER_SCORE = { large: 200, small: 1000 };
 
@@ -236,14 +235,10 @@ function steer(state, input, dt) {
     const diff = wrapAngle(target - ship.angle);
     const rate = clamp(diff * 9, -TURN_RATE, TURN_RATE);
     ship.angle = wrapAngle(ship.angle + rate * dt);
-    const thrust = mag <= THRUST_DEAD ? 0 : (mag - THRUST_DEAD) / (1 - THRUST_DEAD);
-    state.power = thrust ** 1.35;
-  } else {
-    if (input.rotate) {
-      ship.angle = wrapAngle(ship.angle + input.rotate * TURN_RATE * dt);
-    }
-    state.power = input.thrust ? 1 : 0;
+  } else if (input.rotate) {
+    ship.angle = wrapAngle(ship.angle + input.rotate * TURN_RATE * dt);
   }
+  state.power = input.thrust ? 1 : 0;
   state.thrusting = state.power > 0.04;
 }
 
