@@ -137,7 +137,7 @@ def test_the_admin_page_lists_pilots(client):
     script = client.get("/static/js/admin.js").text
     assert "/api/admin/players" in script
     assert "data-pilot" in script
-    assert 'href="/admin">Admin' in client.get("/static/js/app.js").text
+    assert 'href="/admin"' not in client.get("/static/js/app.js").text
 
 
 def test_the_page_has_the_stick_and_the_fire_button(client):
