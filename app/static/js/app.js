@@ -368,7 +368,6 @@ function showHome(board) {
         <div id="board"></div>
       </section>
       <p class="fine">A fan-made copy of the 1979 arcade game. Not affiliated with Atari. The heartbeat, the shot, the thrust, the blasts, and the saucer are made on this page.</p>
-      <p class="fine"><a href="/admin">Admin</a></p>
     </main>`;
   paintBoard(document.querySelector("#board"), board);
   const form = document.querySelector("#gate");
